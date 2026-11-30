@@ -129,7 +129,7 @@ async function scheduleNtfyReminder(date,time){
  if(!Number.isFinite(target.getTime())||target.getTime()<=now)throw new Error('通知時刻は現在より後の時刻にしてください');
  if(target.getTime()-now>3*24*60*60*1000)throw new Error('ntfyの予約通知は3日先までです。3日以内の日付で設定してください');
  const topic=await ensureNtfyTopic();
- const endpoint='https://ntfy.sh/'+encodeURIComponent(topic)+'/pole-reminder-'+encodeURIComponent(date)';
+ const endpoint='https://ntfy.sh/'+encodeURIComponent(topic)+'/pole-reminder-'+encodeURIComponent(date);
  const response=await fetch(endpoint,{
   method:'POST',
   headers:{'Content-Type':'text/plain','Title':'POLEPOLE CAFE｜業務チェック','At':target.toISOString(),'Timezone':'Asia/Tokyo'},
