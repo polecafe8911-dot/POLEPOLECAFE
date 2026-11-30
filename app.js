@@ -78,7 +78,7 @@ function checklistShareLines(date,doneValues,labels){
  const everyday=everydayTasks(),everydaySet=new Set(everyday),allLabels=labels||[...everyday,...(state.dailyCheckTasks?.[date]||[])],done=new Set(doneValues||[]);
  const everydayPending=everyday.filter(t=>!done.has(t));
  const daily=(allLabels||[]).filter(t=>!everydaySet.has(t));
- const lines=['【毎日やること】',everydayPending.length?'未完了あり\\n'+everydayPending.map(t=>'・'+t).join('\\n'):'チェックOK','【今日やること】'];
+ const lines=['【毎日やること】',everydayPending.length?'未完了あり\n'+everydayPending.map(t=>'・'+t).join('\n'):'チェックOK','【今日やること】'];
  if(!daily.length)lines.push('項目なし');
  else lines.push(...daily.map(t=>(done.has(t)?'☑ ':'☐ ')+t));
  return lines;
