@@ -160,11 +160,11 @@ function wireReminderTime(){
   const date=$('#workdate').value,time=input.value;
   if(!time){alert('通知時刻を選択してください');return;}
   try{
-   await ensureNtfyTopic();
-   await scheduleNtfyReminder(date,time);
    state.dailyReminderTimes=state.dailyReminderTimes||{};
    state.dailyReminderTimes[date]=time;
+   await ensureNtfyTopic();
    await save();
+   await syncNtfyReminder(date);
    $('#dailyReminder').innerHTML=dailyReminderHTML(date);
    wireReminderTime();
    alert('通知を予約しました。スタッフ全員が同じ通知先をntfyアプリに登録すると、設定時刻に通知されます。');
