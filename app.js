@@ -129,7 +129,7 @@ async function enablePushOnThisDevice(){
   const token=await getToken(messaging,{vapidKey:state.pushVapidKey,serviceWorkerRegistration:registration});
   if(!token)throw new Error('通知登録トークンを取得できませんでした');
   await updateDoc(doc(db,'shared','appData'),{pushTokens:arrayUnion(token),updatedAt:serverTimestamp()});
-  onMessage(messaging,payload=>{const title=payload?.notification?.title||'POLEPOLE CAFE';const body=payload?.notification?.body||'未完了の作業があります';if(Notification.permission==='granted')new Notification(title,{body});});
+  onMessage(messaging,payload=>{const title=payload?.notification?.title||'POLEPOLE CAFE';const body=payload?.notification?.body||'未完了の作業があります';if(Notification.permission==='granted')navigator.serviceWorker.ready.then(reg=>reg.showNotification(title,{body}));});
   alert('この端末を通知先に登録しました');
  }catch(e){console.error(e);alert('通知の登録に失敗しました: '+e.message);}
 }
