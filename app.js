@@ -80,9 +80,9 @@ function checklistShareLines(date,doneValues,labels,priority){
  const daily=(allLabels||[]).filter(t=>!everydaySet.has(t));
  const dailyPending=daily.filter(t=>!done.has(t));
  const order=[['必須（今日中）','🔴【必須（今日中）】'],['できれば今日','🟡【できれば今日】'],['後回しOK','🔵【後回しOK】']];
- const lines=['【毎日やること】',everydayPending.length?'⚠️ 未完了あり\\n'+everydayPending.map(t=>'・'+t).join('\\n'):'🟢 OK（全項目チェック済み）','【今日やること】'];
+ const lines=['【毎日やること】',everydayPending.length?'⚠️ 未完了あり\n'+everydayPending.map(t=>'・'+t).join('\n'):'🟢 OK（全項目チェック済み）','【今日やること】'];
  if(!dailyPending.length)lines.push('未完了なし');
- else for(const [key,label] of order){const items=dailyPending.filter(t=>(priority||{})[t]===key||(key==='できれば今日'&&!(priority||{})[t]));if(items.length)lines.push(label+'\\n'+items.map(t=>'・'+t).join('\\n'));}
+ else for(const [key,label] of order){const items=dailyPending.filter(t=>(priority||{})[t]===key||(key==='できれば今日'&&!(priority||{})[t]));if(items.length)lines.push(label+'\n'+items.map(t=>'・'+t).join('\n'));}
  return lines;
 }
 function dailyReminderHTML(date){const value=state.dailyReminderTimes?.[date]||'';const pending=state.dailyCheckTasks?.[date]||[];const now=new Date();const current=String(now.getHours()).padStart(2,'0')+':'+String(now.getMinutes()).padStart(2,'0');const due=!!value&&current>=value&&pending.length>0;return `<div class="item"><b>未完了のお知らせ時刻</b><div class="row"><input id="dailyReminderTime" type="time" value="${esc(value)}"><button id="saveReminderTime" class="sub">時刻を保存</button></div><div class="muted">毎日ではなく、日付ごとに設定できます。${due?`<br><b>未完了の作業があります：</b>${pending.map(esc).join('、')}`:''}</div></div>`}
