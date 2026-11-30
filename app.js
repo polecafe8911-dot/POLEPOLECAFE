@@ -112,9 +112,9 @@ function recipeEditorHTML(name){
  const rows=master.recipes?.[name]||[];
  return `<h3>${esc(name)} の材料</h3>${rows.map((r,i)=>`<div class="row recipe-row"><input data-rname="${i}" value="${esc(r.ingredient)}" placeholder="材料名"><input data-ramount="${i}" type="number" step="0.01" value="${r.amount}" placeholder="使用量"><input data-runit="${i}" value="${esc(r.unit||'')}" placeholder="単位"><button class="danger" data-rdel="${i}">削除</button></div>`).join('')}<h3>材料を追加</h3><div class="row"><input id="newIngredient" placeholder="材料名"><input id="newAmount" type="number" min="0" step="0.01" placeholder="使用量"><input id="newUnit" placeholder="単位"></div><div class="actions"><button id="addIngredient">材料を追加</button><button id="saveRecipe">レシピを保存</button></div><p class="muted">ここで登録した材料と使用量が、売上登録時の在庫減算に使われます。材料名は在庫管理の名称と一致させてください。</p>`;
 }
-function wireDailyTaskChecks(date){document.querySelectorAll('.daily-task').forEach(input=>{input.onchange=async()=>{state.dailyTaskDone=state.dailyTaskDone||{};const done=new Set(state.dailyTaskDone[date]||[]);if(input.checked)done.add(input.value);else done.delete(input.value);state.dailyTaskDone[date]=[...done];await save();$('#dailyReminder').innerHTML=dailyReminderHTML(date);wireReminderTime();};});}
+function wireDailyTaskChecks(date){document.querySelectorAll('.daily-task').forEach(input=>{input.onchange=async()=>{state.dailyTaskDone=state.dailyTaskDone||{};const done=new Set(state.dailyTaskDone[date]||[]);if(input.checked)done.add(input.value);else done.delete(input.value);state.dailyTaskDone[date]=[...done];await save();await syncNtfyReminder(date);$('#dailyReminder').innerHTML=dailyReminderHTML(date);wireReminderTime();};});}
 function wireDailyTaskPriorities(date){document.querySelectorAll('.taskPriority').forEach(select=>select.onchange=async()=>{state.dailyTaskPriorities=state.dailyTaskPriorities||{};state.dailyTaskPriorities[date]=state.dailyTaskPriorities[date]||{};state.dailyTaskPriorities[date][select.dataset.task]=select.value;try{await setDoc(doc(db,'shared','appData'),{dailyTaskPriorities:state.dailyTaskPriorities,updatedAt:serverTimestamp()},{merge:true});}catch(e){alert('優先順位を保存できませんでした: '+e.message);return;}$('#todayTasks').innerHTML=dailyTaskRows(date);wireDailyTaskChecks(date);wireDailyTaskDeletes(date);});}
-function wireDailyTaskDeletes(date){document.querySelectorAll('[data-delete-daily-task]').forEach(b=>b.onclick=async()=>{const name=b.dataset.deleteDailyTask;state.dailyCheckTasks[date]=(state.dailyCheckTasks[date]||[]).filter(t=>t!==name);if(state.dailyTaskPriorities?.[date])delete state.dailyTaskPriorities[date][name];await save();$('#todayTasks').innerHTML=dailyTaskRows(date);wireDailyTaskChecks(date);wireDailyTaskPriorities(date);wireDailyTaskDeletes(date);});}
+function wireDailyTaskDeletes(date){document.querySelectorAll('[data-delete-daily-task]').forEach(b=>b.onclick=async()=>{const name=b.dataset.deleteDailyTask;state.dailyCheckTasks[date]=(state.dailyCheckTasks[date]||[]).filter(t=>t!==name);if(state.dailyTaskPriorities?.[date])delete state.dailyTaskPriorities[date][name];await save();await syncNtfyReminder(date);$('#todayTasks').innerHTML=dailyTaskRows(date);wireDailyTaskChecks(date);wireDailyTaskPriorities(date);wireDailyTaskDeletes(date);});}
 async function ensureNtfyTopic(){
  if(state.ntfyTopic)return state.ntfyTopic;
  const bytes=new Uint8Array(24);crypto.getRandomValues(bytes);
@@ -129,13 +129,30 @@ async function scheduleNtfyReminder(date,time){
  if(!Number.isFinite(target.getTime())||target.getTime()<=now)throw new Error('通知時刻は現在より後の時刻にしてください');
  if(target.getTime()-now>3*24*60*60*1000)throw new Error('ntfyの予約通知は3日先までです。3日以内の日付で設定してください');
  const topic=await ensureNtfyTopic();
- const response=await fetch('https://ntfy.sh/'+encodeURIComponent(topic),{
+ const endpoint='https://ntfy.sh/'+encodeURIComponent(topic)+'/pole-reminder-'+encodeURIComponent(date)';
+ const response=await fetch(endpoint,{
   method:'POST',
-  headers:{'Content-Type':'text/plain','Title':'POLEPOLE CAFE｜業務チェック','At':target.toISOString(),'Timezone':'Asia/Tokyo','X-Sequence-ID':'pole-reminder-'+date},
+  headers:{'Content-Type':'text/plain','Title':'POLEPOLE CAFE｜業務チェック','At':target.toISOString(),'Timezone':'Asia/Tokyo'},
   body:'今日やることの確認時間です。POLEPOLE CAFEスタッフアプリを開いてください。'
  });
  if(!response.ok)throw new Error('通知予約に失敗しました（'+response.status+'）');
  return topic;
+}
+async function syncNtfyReminder(date){
+ const time=state.dailyReminderTimes?.[date]||'';
+ if(!time||!state.ntfyTopic)return;
+ const tasksForDay=state.dailyCheckTasks?.[date]||[];
+ const done=new Set(state.dailyTaskDone?.[date]||[]);
+ const pending=tasksForDay.filter(task=>!done.has(task));
+ const endpoint='https://ntfy.sh/'+encodeURIComponent(state.ntfyTopic)+'/pole-reminder-'+encodeURIComponent(date);
+ if(!pending.length){
+  const response=await fetch(endpoint,{method:'DELETE'});
+  if(!response.ok&&response.status!==404)throw new Error('予約通知を取り消せませんでした（'+response.status+'）');
+  return;
+ }
+ const target=new Date(date+'T'+time+':00+09:00');
+ if(target.getTime()<=Date.now()||target.getTime()-Date.now()>3*24*60*60*1000)return;
+ await scheduleNtfyReminder(date,time);
 }
 function wireReminderTime(){
  const input=$('#dailyReminderTime'),button=$('#saveReminderTime');
@@ -143,7 +160,8 @@ function wireReminderTime(){
   const date=$('#workdate').value,time=input.value;
   if(!time){alert('通知時刻を選択してください');return;}
   try{
-   const topic=await scheduleNtfyReminder(date,time);
+   await ensureNtfyTopic();
+   await scheduleNtfyReminder(date,time);
    state.dailyReminderTimes=state.dailyReminderTimes||{};
    state.dailyReminderTimes[date]=time;
    await save();
@@ -162,8 +180,8 @@ function wire(){
  if(tab==='check'){
   el('addEverydayTask').onclick=async()=>{const name=el('newEverydayTask').value.trim();if(!name){alert('項目名を入力してください');return}if(everydayTasks().includes(name)){alert('同じ項目がすでにあります');return}state.everydayTaskExtras=[...(state.everydayTaskExtras||[]),name];await save();render()};
   document.querySelectorAll('[data-delete-everyday]').forEach(b=>b.onclick=async()=>{const name=b.dataset.deleteEveryday;if(!confirm(`「${name}」を毎日やることから削除しますか？`))return;state.everydayTaskExtras=(state.everydayTaskExtras||[]).filter(t=>t!==name);await save();render()});
-  el('addCheckTask').onclick=async()=>{const name=el('newCheckTask').value.trim(),date=el('workdate').value;if(!name){alert('チェック項目名を入力してください');return}if(tasks.includes(name)||(state.dailyCheckTasks?.[date]||[]).includes(name)){alert('同じ項目がすでにあります');return}state.dailyCheckTasks=state.dailyCheckTasks||{};state.dailyCheckTasks[date]=[...(state.dailyCheckTasks[date]||[]),name];await save();render()};
-  document.querySelectorAll('[data-delete-daily-task]').forEach(b=>b.onclick=async()=>{const date=el('workdate').value,name=b.dataset.deleteDailyTask;state.dailyCheckTasks[date]=(state.dailyCheckTasks[date]||[]).filter(t=>t!==name);await save();render()});
+  el('addCheckTask').onclick=async()=>{const name=el('newCheckTask').value.trim(),date=el('workdate').value;if(!name){alert('チェック項目名を入力してください');return}if(tasks.includes(name)||(state.dailyCheckTasks?.[date]||[]).includes(name)){alert('同じ項目がすでにあります');return}state.dailyCheckTasks=state.dailyCheckTasks||{};state.dailyCheckTasks[date]=[...(state.dailyCheckTasks[date]||[]),name];await save();await syncNtfyReminder(date);render()};
+  document.querySelectorAll('[data-delete-daily-task]').forEach(b=>b.onclick=async()=>{const date=el('workdate').value,name=b.dataset.deleteDailyTask;state.dailyCheckTasks[date]=(state.dailyCheckTasks[date]||[]).filter(t=>t!==name);await save();await syncNtfyReminder(date);render()});
   el('workdate').onchange=()=>{const date=el('workdate').value;el('checkSalesSummary').innerHTML=checkSalesHTML(date);el('todayTasks').innerHTML=dailyTaskRows(date);el('dailyReminder').innerHTML=dailyReminderHTML(date);wireReminderTime();wireDailyTaskChecks(date);wireDailyTaskPriorities(date);wireDailyTaskDeletes(date)};
   wireReminderTime();wireDailyTaskChecks(el('workdate').value);wireDailyTaskPriorities(el('workdate').value);document.querySelectorAll('input[name=change]').forEach(r=>r.onchange=()=>{el('exchangeAmountWrap').hidden=r.value!=='有り'||!r.checked;});
   el('saveCheck').onclick=async()=>{const date=el('workdate').value,labels=[...everydayTasks(),...new Set([...(state.dailyTaskDone?.[date]||[]),...(state.dailyCheckTasks?.[date]||[])])];let done=[...new Set([...document.querySelectorAll('.task:checked')].map(x=>x.value).concat(state.dailyTaskDone?.[date]||[]))],priority=Object.fromEntries([...document.querySelectorAll('.taskPriority')].map(x=>[x.dataset.task,x.value])),c={date,staff:el('staff').value,done,priority,taskLabels:labels,change:document.querySelector('input[name=change]:checked')?.value||'',changeAmount:Number(el('exchangeAmount')?.value||0),overview:el('overview').value,orderShare:el('orderShare').value};state.checklists.push(c);await save();alert('保存しました')};
