@@ -13,7 +13,6 @@ messaging.onBackgroundMessage(payload => {
   const title = payload?.notification?.title || 'POLEPOLE CAFE';
   const options = {
     body: payload?.notification?.body || '未完了の作業があります',
-    icon: './icon-192.png',
     data: { url: './' }
   };
   self.registration.showNotification(title, options);
