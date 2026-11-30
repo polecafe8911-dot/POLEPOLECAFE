@@ -1,0 +1,10 @@
+{
+  "name": "polepole-cafe-push-notifications",
+  "private": true,
+  "scripts": {
+    "send-notifications": "node scripts/send-notifications.js"
+  },
+  "dependencies": {
+    "firebase-admin": "^13.0.0"
+  }
+}
