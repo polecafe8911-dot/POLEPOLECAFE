@@ -1,9 +1,10 @@
 import {initializeApp} from 'https://www.gstatic.com/firebasejs/10.14.1/firebase-app.js';
 import {getAuth,createUserWithEmailAndPassword,signInWithEmailAndPassword,onAuthStateChanged} from 'https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js';
-import {getFirestore,doc,getDoc,setDoc,serverTimestamp} from 'https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js';
+import {getFirestore,doc,getDoc,setDoc,updateDoc,arrayUnion,serverTimestamp} from 'https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js';
+import {getMessaging,isSupported,getToken,onMessage} from 'https://www.gstatic.com/firebasejs/10.14.1/firebase-messaging.js';
 const firebaseConfig={apiKey:'AIzaSyC3xILzwEFVRfPhUGA8nbovtQrBPABZ90o',authDomain:'polepolecafe.firebaseapp.com',projectId:'polepolecafe',storageBucket:'polepolecafe.firebasestorage.app',messagingSenderId:'904738626681',appId:'1:904738626681:web:3353825a57c7bd194e88a8'};
 const fb=initializeApp(firebaseConfig),auth=getAuth(fb),db=getFirestore(fb);
-let user=null,master={},state={checklists:[],notes:[],prep:[],history:[],stockAdjust:[],sales:[],prices:{},checkTaskExtras:[],everydayTaskExtras:[],dailyCheckTasks:{},dailyReminderTimes:{},dailyTaskDone:{},dailyTaskPriorities:{},evaPamphlets:{}},tab='check';
+let user=null,master={},state={checklists:[],notes:[],prep:[],history:[],stockAdjust:[],sales:[],prices:{},checkTaskExtras:[],everydayTaskExtras:[],dailyCheckTasks:{},dailyReminderTimes:{},dailyTaskDone:{},dailyTaskPriorities:{},evaPamphlets:{},pushVapidKey:''},tab='check';
 const notesSeenKey=()=>`pole_notes_seen_${user?.uid||user?.email||'guest'}`;
 function updateNotesBadge(){const b=document.querySelector('#tabs button[data-tab="notes"]');if(!b)return;const seen=Number(localStorage.getItem(notesSeenKey())||0),unread=Math.max(0,(state.notes||[]).length-seen);b.innerHTML=`共有ノート${unread?` <span class="notice-badge">●</span>`:''}`;b.setAttribute('aria-label',unread?`共有ノートに未確認のお知らせが${unread}件あります`:'共有ノート');}
 const $=s=>document.querySelector(s);
@@ -83,7 +84,7 @@ function checklistShareLines(date,doneValues,labels){
  else lines.push(...daily.map(t=>(done.has(t)?'☑ ':'☐ ')+t));
  return lines;
 }
-function dailyReminderHTML(date){const value=state.dailyReminderTimes?.[date]||'';const pending=state.dailyCheckTasks?.[date]||[];const now=new Date();const current=String(now.getHours()).padStart(2,'0')+':'+String(now.getMinutes()).padStart(2,'0');const due=!!value&&current>=value&&pending.length>0;return `<div class="item"><b>未完了のお知らせ時刻</b><div class="row"><input id="dailyReminderTime" type="time" value="${esc(value)}"><button id="saveReminderTime" class="sub">時刻を保存</button></div><div class="muted">毎日ではなく、日付ごとに設定できます。${due?`<br><b>未完了の作業があります：</b>${pending.map(esc).join('、')}`:''}</div></div>`}
+function dailyReminderHTML(date){const value=state.dailyReminderTimes?.[date]||'';const pending=state.dailyCheckTasks?.[date]||[];const now=new Date();const current=String(now.getHours()).padStart(2,'0')+':'+String(now.getMinutes()).padStart(2,'0');const due=!!value&&current>=value&&pending.length>0;return `<div class="item"><b>未完了のお知らせ時刻</b><div class="row"><input id="dailyReminderTime" type="time" value="${esc(value)}"><button id="saveReminderTime" class="sub">時刻を保存</button></div><div class="muted">設定時刻に未完了の作業があれば、登録した端末へ通知します。${due?`<br><b>未完了の作業があります：</b>${pending.map(esc).join('、')}`:''}</div><details class="item"><summary><b>通知の初期設定</b></summary><p class="muted">FirebaseのWeb Push公開鍵を一度登録し、この端末で通知を許可してください。</p><input id="pushVapidKey" type="text" autocomplete="off" placeholder="FirebaseのWeb Push公開鍵" value="${esc(state.pushVapidKey||'')}"><div class="actions"><button id="savePushVapidKey" class="sub">公開鍵を保存</button><button id="enablePush">この端末で通知を受け取る</button></div><p class="muted">iPhoneはホーム画面に追加したアプリから設定してください。</p></details></div>`}
 function checkUI(){const date=today();return `<div class="card"><h2>業務チェック</h2><div id="dailyReminder">${dailyReminderHTML(date)}</div><div class="row"><input id="staff" placeholder="スタッフ名"><input id="workdate" type="date" value="${date}"></div><h3>毎日やること</h3><div id="everydayTasks">${everydayTasks().map(t=>`<div class="check-row"><label class="check"><input type="checkbox" class="task" value="${esc(t)}">${esc(t)}</label>${(state.everydayTaskExtras||[]).includes(t)?`<button type="button" class="danger" data-delete-everyday="${esc(t)}">削除</button>`:''}</div>`).join('')}</div><div class="row"><input id="newEverydayTask" placeholder="毎日やることに追加する項目"><button id="addEverydayTask" class="sub">追加</button></div><h3>今日やること</h3><div id="todayTasks">${dailyTaskRows(date)}</div><div class="row"><input id="newCheckTask" placeholder="今日追加する作業（仕込み・マネージャーからの指示など）"><button id="addCheckTask" class="sub">項目を追加</button></div><h3>売上確認</h3><div id="checkSalesSummary">${checkSalesHTML(date)}</div><h3>両替報告</h3><label><input type="radio" name="change" value="有り"> 🔴 両替あり</label> <label><input type="radio" name="change" value="無し"> ⚪ 両替なし</label><div id="exchangeAmountWrap" hidden class="item"><label for="exchangeAmount">両替金額（円）</label><input id="exchangeAmount" type="number" min="0" step="1" placeholder="例：10000"></div><h3>概況</h3><textarea id="overview"></textarea><h3>共有・発注</h3><textarea id="orderShare"></textarea><div class="actions"><button id="saveCheck">チェックを保存</button><button class="sub" id="shareCheck">LINE共有</button></div></div>`}
 function stockUI(){return `<div class="card"><h2>在庫管理</h2><p class="muted">入庫・廃棄・販売を記録します。</p><input id="stockSearch" placeholder="在庫を検索"><div id="stockList">${Object.entries(master.stock||{}).map(([n,v])=>`<div class="item stockrow"><b>${esc(n)}</b><span class="pill">現在庫 ${v.current}</span><div class="row"><input type="number" min="0" step="0.1" placeholder="数量" id="qty-${encodeURIComponent(n)}"><button data-stock="in" data-name="${esc(n)}">入庫＋</button><button class="danger" data-stock="out" data-name="${esc(n)}">廃棄−</button></div></div>`).join('')}</div><p class="muted">販売の登録は「売上管理」から行います。</p></div>`}
 function prepUI(){return `<div class="card"><h2>仕込み管理</h2><input id="prepName" placeholder="仕込み品目"><div class="row"><input id="prepQty" placeholder="数量"><input id="prepStaff" placeholder="担当者"></div><textarea id="prepNote" placeholder="メモ"></textarea><button id="addPrep">仕込みを登録</button></div><div class="card"><h3>仕込み項目（マニュアルより）</h3>${(master.prep||[]).map(x=>`<div class="item"><b>${esc(x.item)}</b><div>${esc(x.content)}</div><div class="muted">${esc(x.caution)}</div></div>`).join('')}${state.prep.map((p,i)=>`<div class="item"><b>${esc(p.name)}</b> ${esc(p.qty)} <span class="pill">${esc(p.status)}</span><div class="muted">${esc(p.staff)} · ${esc(p.date)}</div><button data-prepdone="${i}">完了</button></div>`).join('')}</div>`}
@@ -115,7 +116,30 @@ function recipeEditorHTML(name){
 function wireDailyTaskChecks(date){document.querySelectorAll('.daily-task').forEach(input=>{input.onchange=async()=>{state.dailyTaskDone=state.dailyTaskDone||{};const done=new Set(state.dailyTaskDone[date]||[]);if(input.checked)done.add(input.value);else done.delete(input.value);state.dailyTaskDone[date]=[...done];await save();$('#dailyReminder').innerHTML=dailyReminderHTML(date);wireReminderTime();};});}
 function wireDailyTaskPriorities(date){document.querySelectorAll('.taskPriority').forEach(select=>select.onchange=async()=>{state.dailyTaskPriorities=state.dailyTaskPriorities||{};state.dailyTaskPriorities[date]=state.dailyTaskPriorities[date]||{};state.dailyTaskPriorities[date][select.dataset.task]=select.value;try{await setDoc(doc(db,'shared','appData'),{dailyTaskPriorities:state.dailyTaskPriorities,updatedAt:serverTimestamp()},{merge:true});}catch(e){alert('優先順位を保存できませんでした: '+e.message);return;}$('#todayTasks').innerHTML=dailyTaskRows(date);wireDailyTaskChecks(date);wireDailyTaskDeletes(date);});}
 function wireDailyTaskDeletes(date){document.querySelectorAll('[data-delete-daily-task]').forEach(b=>b.onclick=async()=>{const name=b.dataset.deleteDailyTask;state.dailyCheckTasks[date]=(state.dailyCheckTasks[date]||[]).filter(t=>t!==name);if(state.dailyTaskPriorities?.[date])delete state.dailyTaskPriorities[date][name];await save();$('#todayTasks').innerHTML=dailyTaskRows(date);wireDailyTaskChecks(date);wireDailyTaskPriorities(date);wireDailyTaskDeletes(date);});}
-function wireReminderTime(){const input=$('#dailyReminderTime'),button=$('#saveReminderTime');if(!input||!button)return;button.onclick=async()=>{const date=$('#workdate').value;state.dailyReminderTimes=state.dailyReminderTimes||{};state.dailyReminderTimes[date]=input.value;await save();$('#dailyReminder').innerHTML=dailyReminderHTML(date);wireReminderTime();alert('この日の通知時刻を保存しました');};}
+async function enablePushOnThisDevice(){
+ if(!user){alert('先にスタッフログインをしてください');return;}
+ if(!state.pushVapidKey){alert('先に「通知の初期設定」へFirebaseのWeb Push公開鍵を保存してください');return;}
+ try{
+  if(!('serviceWorker' in navigator)||!('Notification' in window)){alert('この端末・ブラウザはWeb Push通知に対応していません');return;}
+  if(!(await isSupported())){alert('このブラウザではFirebase通知を利用できません。iPhoneはホーム画面に追加したアプリから開いてください');return;}
+  const permission=await Notification.requestPermission();
+  if(permission!=='granted'){alert('通知が許可されていません。iPhoneの設定から通知を許可してください');return;}
+  const registration=await navigator.serviceWorker.register('./firebase-messaging-sw.js');
+  const messaging=getMessaging(fb);
+  const token=await getToken(messaging,{vapidKey:state.pushVapidKey,serviceWorkerRegistration:registration});
+  if(!token)throw new Error('通知登録トークンを取得できませんでした');
+  await updateDoc(doc(db,'shared','appData'),{pushTokens:arrayUnion(token),updatedAt:serverTimestamp()});
+  onMessage(messaging,payload=>{const title=payload?.notification?.title||'POLEPOLE CAFE';const body=payload?.notification?.body||'未完了の作業があります';if(Notification.permission==='granted')new Notification(title,{body});});
+  alert('この端末を通知先に登録しました');
+ }catch(e){console.error(e);alert('通知の登録に失敗しました: '+e.message);}
+}
+function wireReminderTime(){
+ const input=$('#dailyReminderTime'),button=$('#saveReminderTime');
+ if(button)button.onclick=async()=>{const date=$('#workdate').value;state.dailyReminderTimes=state.dailyReminderTimes||{};state.dailyReminderTimes[date]=input.value;await save();$('#dailyReminder').innerHTML=dailyReminderHTML(date);wireReminderTime();alert('この日の通知時刻を保存しました');};
+ const keyInput=$('#pushVapidKey'),keyButton=$('#savePushVapidKey'),enableButton=$('#enablePush');
+ if(keyButton)keyButton.onclick=async()=>{const key=keyInput.value.trim();if(!key){alert('公開鍵を入力してください');return;}state.pushVapidKey=key;await save();alert('通知用の公開鍵を保存しました');};
+ if(enableButton)enableButton.onclick=enablePushOnThisDevice;
+}
 function wire(){
  let el=id=>document.getElementById(id);
  if(tab==='check'){
