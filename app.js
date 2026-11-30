@@ -126,21 +126,25 @@ async function ensureNtfyTopic(){
 async function scheduleNtfyReminder(date,time){
  const target=new Date(date+'T'+time+':00+09:00');
  const now=Date.now();
- if(!Number.isFinite(target.getTime())||target.getTime()<=now)throw new Error('通知時刻は現在より後の時刻にしてください');
- if(target.getTime()-now>3*24*60*60*1000)throw new Error('ntfyの予約通知は3日先までです。3日以内の日付で設定してください');
+ if(!Number.isFinite(target.getTime()))throw new Error('通知時刻を確認してください');
+ const remaining=target.getTime()-now;
+ // If the selected time is now (within 5 minutes), publish immediately instead of rejecting it.
+ if(remaining< -5*60*1000)throw new Error('設定時刻を過ぎています。今すぐ通知する場合は現在時刻に近い時刻を選んでください');
+ if(remaining>3*24*60*60*1000)throw new Error('ntfyの予約通知は3日先までです。3日以内の日付で設定してください');
  const topic=await ensureNtfyTopic();
  // Send a CORS-simple text/plain POST to ntfy's JSON publishing endpoint.
  // Custom headers (At/Title/Timezone) trigger Safari preflight failures.
+ const payload={
+  topic,
+  title:'POLEPOLE CAFE｜業務チェック',
+  message:'今日やることの確認時間です。POLEPOLE CAFEスタッフアプリを開いてください。',
+  timezone:'Asia/Tokyo'
+ };
+ if(remaining>0)payload.delay=target.toISOString();
  const response=await fetch('https://ntfy.sh/',{
   method:'POST',
   headers:{'Content-Type':'text/plain;charset=UTF-8'},
-  body:JSON.stringify({
-   topic,
-   title:'POLEPOLE CAFE｜業務チェック',
-   message:'今日やることの確認時間です。POLEPOLE CAFEスタッフアプリを開いてください。',
-   delay:target.toISOString(),
-   timezone:'Asia/Tokyo'
-  })
+  body:JSON.stringify(payload)
  });
  if(!response.ok)throw new Error('通知予約に失敗しました（'+response.status+'）');
  return topic;
