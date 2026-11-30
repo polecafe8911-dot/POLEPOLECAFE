@@ -146,19 +146,43 @@ function wire(){
  if(tab==='sales'){
   el('salesDate').onchange=()=>{const date=el('salesDate').value;el('evaSummary').innerHTML=evaSummaryHTML(date);el('evaPamphlets').value=state.evaPamphlets?.[date]??0;};
   el('evaPamphlets').onchange=async()=>{const date=el('salesDate').value;state.evaPamphlets=state.evaPamphlets||{};state.evaPamphlets[date]=Math.max(0,Math.floor(Number(el('evaPamphlets').value||0)));await save();};
-  el('salesProduct').onchange=()=>{let p=el('salesProduct').value;el('salesPrice').value=state.prices?.[p]??'';updateSalesTaxLabel()};
-  el('salesTakeout').onchange=updateSalesTaxLabel;
+  const loadSaleEntry=()=>{
+   const p=el('salesProduct').value,date=el('salesDate').value,takeout=el('salesTakeout').checked;
+   const rows=(state.sales||[]).filter(x=>x.date===date&&x.product===p&&!!x.takeout===takeout);
+   if(rows.length){
+    const qty=rows.reduce((n,x)=>n+Number(x.qty||0),0);
+    const amount=rows.reduce((n,x)=>n+Number(x.amount||0),0);
+    el('salesQty').value=qty;
+    el('salesPrice').value=rows[rows.length-1].price??Math.round(amount/Math.max(1,qty));
+    el('recordSale').textContent='保存内容を更新';
+   }else{
+    el('salesQty').value=1;
+    el('salesPrice').value=state.prices?.[p]??'';
+    el('recordSale').textContent='売上を登録・在庫を減らす';
+   }
+   updateSalesTaxLabel();
+  };
+  el('salesDate').onchange=()=>{const date=el('salesDate').value;el('evaSummary').innerHTML=evaSummaryHTML(date);el('evaPamphlets').value=state.evaPamphlets?.[date]??0;loadSaleEntry();};
+  el('salesProduct').onchange=loadSaleEntry;
+  el('salesTakeout').onchange=loadSaleEntry;
   updateSalesTaxLabel();
   document.querySelectorAll('[data-saveprice]').forEach(b=>b.onclick=async()=>{let p=b.dataset.saveprice,inp=document.querySelector(`[data-price="${CSS.escape(p)}"]`),v=Number(inp.value);if(inp.value===''||v<0){alert('価格を入力してください');return}state.prices[p]=v;await save();alert('価格を保存しました')});
   el('recordSale').onclick=async()=>{
-   const p=el('salesProduct').value,q=Number(el('salesQty').value),price=Number(el('salesPrice').value),date=el('salesDate').value;
+   const p=el('salesProduct').value,q=Number(el('salesQty').value),price=Number(el('salesPrice').value),date=el('salesDate').value,takeout=el('salesTakeout').checked;
    if(!p||!date||!Number.isInteger(q)||q<1||el('salesPrice').value===''||price<0){alert('商品・日付・数量・販売価格を確認してください');return}
+   const matching=(state.sales||[]).map((x,i)=>({...x,_i:i})).filter(x=>x.date===date&&x.product===p&&!!x.takeout===takeout);
+   const oldQty=matching.reduce((n,x)=>n+Number(x.qty||0),0);
+   const delta=q-oldQty;
    const recipe=master.recipes?.[p]||[];
    if(recipe.length&&recipe.some(r=>!master.stock[r.ingredient]||!Number(r.amount))){if(!confirm('レシピに在庫未登録の材料、または使用量0の材料があります。このまま売上だけ登録しますか？'))return}
-   for(const r of recipe){if(master.stock[r.ingredient]&&Number(r.amount)){const d=-Number(r.amount)*q;master.stock[r.ingredient].current+=d;state.stockAdjust.push({name:r.ingredient,delta:d,type:'販売:'+p,date:new Date().toLocaleString('ja-JP')})}}
-   if(!recipe.length&&master.stock[p]){master.stock[p].current-=q;state.stockAdjust.push({name:p,delta:-q,type:'販売:'+p,date:new Date().toLocaleString('ja-JP')})}
-   state.prices[p]=price;const takeout=el('salesTakeout').checked,taxRate=salesTaxRate(p,takeout),amount=q*price,taxAmount=Math.round(amount*taxRate/(100+taxRate));state.sales.push({date,product:p,qty:q,price,amount,takeout,taxRate,taxAmount,staff:user?.email||'',createdAt:new Date().toISOString()});
-   await save();alert('売上を登録しました。在庫も更新しました。');render();
+   const adjustStock=(name,d)=>{if(!d)return;state.stockAdjust.push({name,delta:d,type:'売上修正:'+p,date:new Date().toLocaleString('ja-JP')})};
+   for(const r of recipe){if(master.stock[r.ingredient]&&Number(r.amount)){const d=-Number(r.amount)*delta;master.stock[r.ingredient].current+=d;adjustStock(r.ingredient,d)}}
+   if(!recipe.length&&master.stock[p]){master.stock[p].current-=delta;adjustStock(p,-delta)}
+   state.prices[p]=price;
+   const taxRate=salesTaxRate(p,takeout),amount=q*price,taxAmount=Math.round(amount*taxRate/(100+taxRate));
+   const entry={date,product:p,qty:q,price,amount,takeout,taxRate,taxAmount,staff:user?.email||'',createdAt:new Date().toISOString()};
+   if(matching.length){const first=matching[0]._i;state.sales=state.sales.filter((x,i)=>!matching.some(m=>m._i===i));state.sales.splice(first,0,entry);}else state.sales.push(entry);
+   await save();alert(matching.length?'保存済みの売上を更新しました。二重登録はしていません。':'売上を登録しました。在庫も更新しました。');render();
   };
   document.querySelectorAll('[data-delsale]').forEach(b=>b.onclick=async()=>{if(!confirm('この売上記録を削除しますか？在庫は自動では戻りません。'))return;state.sales.splice(+b.dataset.delsale,1);await save();render()});
  }
