@@ -50,7 +50,7 @@ async function load(){
 async function save(){
   if(!user)return;
   // 優先順位は専用の部分更新で保存し、他画面の古いstateで上書きしない。
-  const {dailyTaskPriorities,...sharedState}=state;
+  const {dailyTaskPriorities,pushTokens,pushVapidKey,...sharedState}=state;
   await setDoc(doc(db,'shared','appData'),{...sharedState,stockData:master.stock,recipesData:master.recipes,productsData:master.products,pricesData:state.prices,manualData:master.manual,updatedAt:serverTimestamp()},{merge:true});
 }
 function show(){$('#tabs').hidden=!user;$('#login').hidden=!!user;$('#authState').textContent=user?(user.email||'ログイン中'):'未ログイン';if(user)render()}
@@ -137,7 +137,7 @@ function wireReminderTime(){
  const input=$('#dailyReminderTime'),button=$('#saveReminderTime');
  if(button)button.onclick=async()=>{const date=$('#workdate').value;state.dailyReminderTimes=state.dailyReminderTimes||{};state.dailyReminderTimes[date]=input.value;await save();$('#dailyReminder').innerHTML=dailyReminderHTML(date);wireReminderTime();alert('この日の通知時刻を保存しました');};
  const keyInput=$('#pushVapidKey'),keyButton=$('#savePushVapidKey'),enableButton=$('#enablePush');
- if(keyButton)keyButton.onclick=async()=>{const key=keyInput.value.trim();if(!key){alert('公開鍵を入力してください');return;}state.pushVapidKey=key;await save();alert('通知用の公開鍵を保存しました');};
+ if(keyButton)keyButton.onclick=async()=>{const key=keyInput.value.trim();if(!key){alert('公開鍵を入力してください');return;}state.pushVapidKey=key;await setDoc(doc(db,'shared','appData'),{pushVapidKey:key,updatedAt:serverTimestamp()},{merge:true});alert('通知用の公開鍵を保存しました');};
  if(enableButton)enableButton.onclick=enablePushOnThisDevice;
 }
 function wire(){
