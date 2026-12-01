@@ -254,7 +254,7 @@ function wire(){
    if(matching.length){const first=matching[0]._i;state.sales=state.sales.filter((x,i)=>!matching.some(m=>m._i===i));state.sales.splice(first,0,entry);}else state.sales.push(entry);
    await save();alert(matching.length?'保存済みの売上を更新しました。二重登録はしていません。':'売上を登録しました。在庫も更新しました。');render();
   };
-  document.querySelectorAll('[data-delsale]').forEach(b=>b.onclick=async()=>{if(!confirm('この売上記録を削除しますか？在庫は自動では戻りません。'))return;state.sales.splice(+b.dataset.delsale,1);await save();render()});
+  document.querySelectorAll('[data-delsale]').forEach(b=>b.onclick=async()=>{const index=Number(b.dataset.delsale),sale=state.sales[index];if(!sale)return;if(!confirm(`「${sale.date} ${sale.product} ×${sale.qty}・¥${yen(sale.amount)}」の売上を削除しますか？在庫も元に戻します。`))return;const recipe=master.recipes?.[sale.product]||[];const restore=(name,delta)=>{if(!delta)return;master.stock[name].current+=delta;state.stockAdjust.push({name,delta,type:'売上取消:'+sale.product,date:new Date().toLocaleString('ja-JP')});};if(recipe.length){for(const r of recipe){if(master.stock[r.ingredient]&&Number(r.amount))restore(r.ingredient,Number(r.amount)*Number(sale.qty||0));}}else if(master.stock[sale.product]){restore(sale.product,Number(sale.qty||0));}state.sales.splice(index,1);await save();render();});
  }
  if(tab==='recipes'){
   el('addProduct').onclick=async()=>{let name=el('newProduct').value.trim(),category=el('newCategory').value.trim();if(!name){alert('商品名を入力してください');return}if(master.products.some(p=>p.name===name)){alert('同じ商品名が登録済みです');return}master.products.push({name,category});await save();render();el('recipeProduct').value=name;el('recipeEditor').innerHTML=recipeEditorHTML(name);wireRecipeEditor(name)};
