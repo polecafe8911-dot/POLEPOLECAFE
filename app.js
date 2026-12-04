@@ -187,7 +187,7 @@ function wireReminderTime(){
  if(openButton)openButton.onclick=()=>window.open('https://apps.apple.com/jp/app/ntfy/id1625396347','_blank','noopener');
 }
 let checkDraftTimer=null;
-async function saveCheckDraft(){if(!user||!$('#workdate'))return;const date=$('#workdate').value;if(!date)return;state.checkDrafts=state.checkDrafts||{};state.checkDrafts[date]={staff:$('#staff').value,change:document.querySelector('input[name=change]:checked')?.value||'',changeAmount:$('#exchangeAmount').value,overview:$('#overview').value,orderShare:$('#orderShare').value,updatedAt:new Date().toISOString()};await save();}
+async function saveCheckDraft(){clearTimeout(checkDraftTimer);if(!user||!$('#workdate'))return;const date=$('#workdate').value;if(!date)return;state.checkDrafts=state.checkDrafts||{};state.checkDrafts[date]={staff:$('#staff').value,change:document.querySelector('input[name=change]:checked')?.value||'',changeAmount:$('#exchangeAmount').value,overview:$('#overview').value,orderShare:$('#orderShare').value,updatedAt:new Date().toISOString()};await save();}
 function wireCheckDrafts(){const schedule=()=>{clearTimeout(checkDraftTimer);checkDraftTimer=setTimeout(()=>saveCheckDraft().catch(e=>console.error('自動保存失敗',e)),500);};['staff','exchangeAmount','overview','orderShare'].forEach(id=>{const node=$('#'+id);if(node)node.addEventListener('input',schedule);});document.querySelectorAll('input[name=change]').forEach(node=>node.addEventListener('change',()=>{const wrap=$('#exchangeAmountWrap');if(wrap)wrap.hidden=node.value!=='有り'||!node.checked;schedule();}));}
 function wire(){
  let el=id=>document.getElementById(id);
