@@ -3,6 +3,7 @@ import {getAuth,createUserWithEmailAndPassword,signInWithEmailAndPassword,onAuth
 import {getFirestore,doc,getDoc,setDoc,updateDoc,arrayUnion,serverTimestamp} from 'https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js';
 const firebaseConfig={apiKey:'AIzaSyC3xILzwEFVRfPhUGA8nbovtQrBPABZ90o',authDomain:'polepolecafe.firebaseapp.com',projectId:'polepolecafe',storageBucket:'polepolecafe.firebasestorage.app',messagingSenderId:'904738626681',appId:'1:904738626681:web:3353825a57c7bd194e88a8'};
 const fb=initializeApp(firebaseConfig),auth=getAuth(fb),db=getFirestore(fb);
+let editingSaleIndex=null;
 let user=null,master={},state={checklists:[],notes:[],prep:[],history:[],stockAdjust:[],sales:[],prices:{},checkTaskExtras:[],everydayTaskExtras:[],dailyCheckTasks:{},dailyReminderTimes:{},dailyTaskDone:{},dailyTaskPriorities:{},checkDrafts:{},evaPamphlets:{},ntfyTopic:''},tab='check';
 const notesSeenKey=()=>`pole_notes_seen_${user?.uid||user?.email||'guest'}`;
 function updateNotesBadge(){const b=document.querySelector('#tabs button[data-tab="notes"]');if(!b)return;const seen=Number(localStorage.getItem(notesSeenKey())||0),unread=Math.max(0,(state.notes||[]).length-seen);b.innerHTML=`共有ノート${unread?` <span class="notice-badge">●</span>`:''}`;b.setAttribute('aria-label',unread?`共有ノートに未確認のお知らせが${unread}件あります`:'共有ノート');}
@@ -102,7 +103,7 @@ function salesUI(){
  const products=master.products||[];
  const daily=(state.sales||[]).filter(s=>s.date===today());
  const total=daily.reduce((n,s)=>n+Number(s.amount||0),0);
- return `<div class="card"><h2>売上管理</h2><div class="pill">本日の売上合計 ¥${yen(total)}</div><div class="row"><input id="salesDate" type="date" value="${today()}"><select id="salesProduct"><option value="">商品を選択</option>${products.map(p=>`<option value="${esc(p.name)}">${esc(p.name)}</option>`).join('')}</select></div><label class="check"><input id="salesTakeout" type="checkbox"> テイクアウト</label><p id="salesTaxLabel" class="muted">商品を選択してください</p><div class="row"><input id="salesQty" type="number" min="1" step="1" value="1" placeholder="数量"><input id="salesPrice" type="number" min="0" step="1" placeholder="販売価格（税込・円）"></div><button id="recordSale">売上を登録・在庫を減らす</button><p class="muted">販売価格は税込で入力してください。店内は10%、テイクアウトは8%。ただしエヴァのドーナツ・ドリンクはテイクアウトでも10%です。商品ごとの価格は下で登録できます。</p></div><div class="card"><h3>エヴァ集計</h3><div id="evaSummary">${evaSummaryHTML(today())}</div><div class="row"><label for="evaPamphlets">パンフレット配布数</label><input id="evaPamphlets" type="number" min="0" step="1" value="${state.evaPamphlets?.[today()]??0}"></div><p class="muted">ドーナツ・ドリンクは売上登録数から自動集計、ステッカーは合計数です。</p></div><div class="card"><h3>商品別価格設定（税込）</h3>${products.map(p=>`<div class="row price-row"><label>${esc(p.name)}</label><input type="number" min="0" step="1" data-price="${esc(p.name)}" value="${state.prices?.[p.name]??''}" placeholder="円"><button data-saveprice="${esc(p.name)}">保存</button></div>`).join('')}</div><div class="card"><h3>売上記録</h3><div id="salesList">${(state.sales||[]).slice().reverse().map((s,i)=>`<div class="item"><b>${esc(s.date)}　${esc(s.product)}</b><div>数量 ${s.qty} × ¥${yen(s.price)} = <b>¥${yen(s.amount)}</b></div><div class="muted">${s.taxRate?((s.takeout?'テイクアウト':'店内')+'・消費税'+s.taxRate+'%（税込）'):''} ${esc(s.staff||'')}</div><button class="danger" data-delsale="${state.sales.length-1-i}">この売上を取消</button></div>`).join('')||'<p class="muted">売上記録はまだありません。</p>'}</div></div>`;
+ return `<div class="card"><h2>売上管理</h2><div class="pill">本日の売上合計 ¥${yen(total)}</div><div class="row"><input id="salesDate" type="date" value="${today()}"><select id="salesProduct"><option value="">商品を選択</option>${products.map(p=>`<option value="${esc(p.name)}">${esc(p.name)}</option>`).join('')}</select></div><label class="check"><input id="salesTakeout" type="checkbox"> テイクアウト</label><p id="salesTaxLabel" class="muted">商品を選択してください</p><div class="row"><input id="salesQty" type="number" min="1" step="1" value="1" placeholder="数量"><input id="salesPrice" type="number" min="0" step="1" placeholder="販売価格（税込・円）"></div><button id="recordSale">売上を登録・在庫を減らす</button><p class="muted">販売価格は税込で入力してください。店内は10%、テイクアウトは8%。ただしエヴァのドーナツ・ドリンクはテイクアウトでも10%です。商品ごとの価格は下で登録できます。</p></div><div class="card"><h3>エヴァ集計</h3><div id="evaSummary">${evaSummaryHTML(today())}</div><div class="row"><label for="evaPamphlets">パンフレット配布数</label><input id="evaPamphlets" type="number" min="0" step="1" value="${state.evaPamphlets?.[today()]??0}"></div><p class="muted">ドーナツ・ドリンクは売上登録数から自動集計、ステッカーは合計数です。</p></div><div class="card"><h3>商品別価格設定（税込）</h3>${products.map(p=>`<div class="row price-row"><label>${esc(p.name)}</label><input type="number" min="0" step="1" data-price="${esc(p.name)}" value="${state.prices?.[p.name]??''}" placeholder="円"><button data-saveprice="${esc(p.name)}">保存</button></div>`).join('')}</div><div class="card"><h3>売上記録</h3><div id="salesList">${(state.sales||[]).slice().reverse().map((s,i)=>`<div class="item"><b>${esc(s.date)}　${esc(s.product)}</b><div>数量 ${s.qty} × ¥${yen(s.price)} = <b>¥${yen(s.amount)}</b></div><div class="muted">${s.taxRate?((s.takeout?'テイクアウト':'店内')+'・消費税'+s.taxRate+'%（税込）'):''} ${esc(s.staff||'')}</div><div class="actions"><button class="sub" data-editsale="${state.sales.length-1-i}">編集</button><button class="danger" data-delsale="${state.sales.length-1-i}">この売上を取消</button></div></div>`).join('')||'<p class="muted">売上記録はまだありません。</p>'}</div></div>`;
 }
 function recipesUI(){
  const products=master.products||[];
@@ -243,6 +244,22 @@ function wire(){
   el('recordSale').onclick=async()=>{
    const p=el('salesProduct').value,q=Number(el('salesQty').value),price=Number(el('salesPrice').value),date=el('salesDate').value,takeout=el('salesTakeout').checked;
    if(!p||!date||!Number.isInteger(q)||q<1||el('salesPrice').value===''||price<0){alert('商品・日付・数量・販売価格を確認してください');return}
+   if(editingSaleIndex!==null){
+    const old=state.sales[editingSaleIndex];
+    if(!old){editingSaleIndex=null;alert('修正する売上が見つかりません。');return}
+    const delta=q-Number(old.qty||0),oldRecipe=master.recipes?.[old.product]||[],newRecipe=master.recipes?.[p]||[];
+    const applyStock=(recipe,multiplier,label)=>{for(const r of recipe){if(master.stock[r.ingredient]&&Number(r.amount)){const d=Number(r.amount)*multiplier;master.stock[r.ingredient].current+=d;state.stockAdjust.push({name:r.ingredient,delta:d,type:label+':'+p,date:new Date().toLocaleString('ja-JP')});}}};
+    if(old.product===p){applyStock(newRecipe,-delta,'売上修正');}
+    else{
+     if(oldRecipe.length)applyStock(oldRecipe,Number(old.qty||0),'売上商品変更取消');
+     else if(master.stock[old.product]){master.stock[old.product].current+=Number(old.qty||0);state.stockAdjust.push({name:old.product,delta:Number(old.qty||0),type:'売上商品変更取消',date:new Date().toLocaleString('ja-JP')});}
+     if(newRecipe.length)applyStock(newRecipe,-q,'売上商品変更');
+     else if(master.stock[p]){master.stock[p].current-=q;state.stockAdjust.push({name:p,delta:-q,type:'売上商品変更',date:new Date().toLocaleString('ja-JP')});}
+    }
+    const taxRate=salesTaxRate(p,takeout),amount=q*price,taxAmount=Math.round(amount*taxRate/(100+taxRate));
+    state.sales[editingSaleIndex]={...old,date,product:p,qty:q,price,amount,takeout,taxRate,taxAmount};
+    state.prices[p]=price;editingSaleIndex=null;await save();alert('売上を修正しました。在庫も差分を反映しました。');render();return;
+   }
    const matching=(state.sales||[]).map((x,i)=>({...x,_i:i})).filter(x=>x.date===date&&x.product===p&&!!x.takeout===takeout);
    const oldQty=matching.reduce((n,x)=>n+Number(x.qty||0),0);
    const delta=q-oldQty;
@@ -257,6 +274,18 @@ function wire(){
    if(matching.length){const first=matching[0]._i;state.sales=state.sales.filter((x,i)=>!matching.some(m=>m._i===i));state.sales.splice(first,0,entry);}else state.sales.push(entry);
    await save();alert(matching.length?'保存済みの売上を更新しました。二重登録はしていません。':'売上を登録しました。在庫も更新しました。');render();
   };
+  document.querySelectorAll('[data-editsale]').forEach(b=>b.onclick=()=>{
+   const index=Number(b.dataset.editsale),sale=state.sales[index];if(!sale)return;
+   editingSaleIndex=index;
+   el('salesDate').value=sale.date;
+   el('salesProduct').value=sale.product;
+   el('salesTakeout').checked=!!sale.takeout;
+   el('salesQty').value=sale.qty;
+   el('salesPrice').value=sale.price;
+   updateSalesTaxLabel();
+   el('recordSale').textContent='修正を保存';
+   el('salesDate').scrollIntoView({behavior:'smooth',block:'center'});
+  });
   document.querySelectorAll('[data-delsale]').forEach(b=>b.onclick=async()=>{const index=Number(b.dataset.delsale),sale=state.sales[index];if(!sale)return;if(!confirm(`「${sale.date} ${sale.product} ×${sale.qty}・¥${yen(sale.amount)}」の売上を削除しますか？在庫も元に戻します。`))return;const recipe=master.recipes?.[sale.product]||[];const restore=(name,delta)=>{if(!delta)return;master.stock[name].current+=delta;state.stockAdjust.push({name,delta,type:'売上取消:'+sale.product,date:new Date().toLocaleString('ja-JP')});};if(recipe.length){for(const r of recipe){if(master.stock[r.ingredient]&&Number(r.amount))restore(r.ingredient,Number(r.amount)*Number(sale.qty||0));}}else if(master.stock[sale.product]){restore(sale.product,Number(sale.qty||0));}state.sales.splice(index,1);await save();render();});
  }
  if(tab==='recipes'){
