@@ -249,7 +249,10 @@ function wire(){
     if(!old){editingSaleIndex=null;alert('修正する売上が見つかりません。');return}
     const delta=q-Number(old.qty||0),oldRecipe=master.recipes?.[old.product]||[],newRecipe=master.recipes?.[p]||[];
     const applyStock=(recipe,multiplier,label)=>{for(const r of recipe){if(master.stock[r.ingredient]&&Number(r.amount)){const d=Number(r.amount)*multiplier;master.stock[r.ingredient].current+=d;state.stockAdjust.push({name:r.ingredient,delta:d,type:label+':'+p,date:new Date().toLocaleString('ja-JP')});}}};
-    if(old.product===p){applyStock(newRecipe,-delta,'売上修正');}
+    if(old.product===p){
+     if(newRecipe.length)applyStock(newRecipe,-delta,'売上修正');
+     else if(master.stock[p]&&delta){master.stock[p].current-=delta;state.stockAdjust.push({name:p,delta:-delta,type:'売上修正:'+p,date:new Date().toLocaleString('ja-JP')});}
+    }
     else{
      if(oldRecipe.length)applyStock(oldRecipe,Number(old.qty||0),'売上商品変更取消');
      else if(master.stock[old.product]){master.stock[old.product].current+=Number(old.qty||0);state.stockAdjust.push({name:old.product,delta:Number(old.qty||0),type:'売上商品変更取消',date:new Date().toLocaleString('ja-JP')});}
