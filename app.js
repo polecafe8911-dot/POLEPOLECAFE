@@ -55,6 +55,14 @@ async function load(){
           {item:'WHEN YOU DON’T UNDERSTAND・聞き取れないとき',content:'Could you say that again? — もう一度お願いします。\nCould you speak more slowly, please? — もう少しゆっくり話していただけますか？\nI’m sorry, I don’t understand. — 申し訳ありません、分かりません。\nJust a moment, please. — 少々お待ちください。'}
         ];
       }
+      // 既存利用者にもエヴァンゲリオンファン向け案内を一度だけ追加する。
+      if(!state.evangelionTownGuideAdded){
+        const section=master.manual['英語接客マニュアル'];
+        if(Array.isArray(section)&&!section.some(x=>x.item==='EVANGELION・近くの見どころ')){
+          section.push({item:'EVANGELION・近くの見どころ',content:'A LITTLE TIP FOR EVANGELION FANS!\nThere is an Evangelion-themed shutter in the nearby shopping street called Gintengai!\nDid you know that UNIQLO’s roots began here in Ube?\nWe hope you enjoy exploring the town! ✨'});
+        }
+        state.evangelionTownGuideAdded=true;
+      }
     }else await save();
     await rolloverDailyTasks();
     await save();
