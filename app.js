@@ -42,6 +42,19 @@ async function load(){
       if(state.productsData)master.products=state.productsData;
       if(state.pricesData)state.prices=state.pricesData;
       if(state.manualData)master.manual=state.manualData;
+      // 英語接客マニュアルは初回のみ追加し、以後はスタッフが編集・追加・削除した内容を保持する。
+      if(!master.manual)master.manual={};
+      if(!Array.isArray(master.manual['英語接客マニュアル'])){
+        master.manual['英語接客マニュアル']=[
+          {item:'GREETING・ご挨拶',content:'Hello! — こんにちは\nWelcome! — いらっしゃいませ\nThank you! — ありがとうございます'},
+          {item:'ORDER・ご注文',content:'How many people? — 何名様ですか？\nFor here or to go? — 店内ですか？お持ち帰りですか？\nWhat would you like? — ご注文は何になさいますか？\nAnything else? — 他にご注文はありますか？\nWould you like a drink? — お飲み物はいかがですか？'},
+          {item:'PAYMENT・お会計',content:'Please pay first. — 先にお支払いください。\nCash or electronic payment. — 現金または電子決済\nThank you for your payment. — お支払いありがとうございます。'},
+          {item:'CUSTOMER SERVICE・接客',content:'This way, please. — こちらへどうぞ\nPlease wait a moment. — 少々お待ちください\nHere you are. — どうぞ\nEnjoy your meal! — お食事をお楽しみください\nThank you! — ありがとうございます'},
+          {item:'IN-STORE GUIDE・店内案内',content:'Water is self-service. — お水はセルフサービスです。\nPlease order at the counter. — カウンターでご注文ください。\nThe restroom is over there. — お手洗いはあちらです。\nTakeout is available. — テイクアウトできます。'},
+          {item:'ONE ORDER・ご注文について',content:'One order per person. — 1人1オーダー制です。\nDrink sets are available with all menu items. — 全商品ドリンクセット対応です。\nPlease choose from the yellow section. — 黄色い枠からお選びください。'},
+          {item:'WHEN YOU DON’T UNDERSTAND・聞き取れないとき',content:'Could you say that again? — もう一度お願いします。\nCould you speak more slowly, please? — もう少しゆっくり話していただけますか？\nI’m sorry, I don’t understand. — 申し訳ありません、分かりません。\nJust a moment, please. — 少々お待ちください。'}
+        ];
+      }
     }else await save();
     await rolloverDailyTasks();
     await save();
