@@ -1,5 +1,5 @@
 import {initializeApp} from 'https://www.gstatic.com/firebasejs/10.14.1/firebase-app.js';
-import {getAuth,createUserWithEmailAndPassword,signInWithEmailAndPassword,onAuthStateChanged} from 'https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js';
+import {getAuth,createUserWithEmailAndPassword,signInWithEmailAndPassword,onAuthStateChanged,setPersistence,browserLocalPersistence} from 'https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js';
 import {getFirestore,doc,getDoc,setDoc,updateDoc,arrayUnion,serverTimestamp} from 'https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js';
 const firebaseConfig={apiKey:'AIzaSyC3xILzwEFVRfPhUGA8nbovtQrBPABZ90o',authDomain:'polepolecafe.firebaseapp.com',projectId:'polepolecafe',storageBucket:'polepolecafe.firebasestorage.app',messagingSenderId:'904738626681',appId:'1:904738626681:web:3353825a57c7bd194e88a8'};
 const fb=initializeApp(firebaseConfig),auth=getAuth(fb),db=getFirestore(fb);
@@ -84,7 +84,7 @@ async function save(){
   await setDoc(doc(db,'shared','appData'),{...sharedState,stockData:master.stock,recipesData:master.recipes,productsData:master.products,pricesData:state.prices,manualData:master.manual,updatedAt:serverTimestamp()},{merge:true});
 }
 function show(){$('#tabs').hidden=!user;$('#login').hidden=!!user;$('#authState').textContent=user?(user.email||'ログイン中'):'未ログイン';if(user)render()}
-onAuthStateChanged(auth,async u=>{user=u;if(u){try{await load();show()}catch(e){$('#loginMsg').textContent=e.message;show()}}else show()});
+setPersistence(auth,browserLocalPersistence).then(()=>onAuthStateChanged(auth,async u=>{user=u;if(u){try{await load();show()}catch(e){$('#loginMsg').textContent=e.message;show()}}else show()})).catch(e=>{$('#loginMsg').textContent='ログイン状態を保存できません: '+e.message;});
 $('#loginBtn').onclick=async()=>{try{await signInWithEmailAndPassword(auth,$('#email').value,$('#password').value);$('#loginMsg').textContent=''}catch(e){$('#loginMsg').textContent=e.message}};
 $('#signupBtn').onclick=async()=>{try{await createUserWithEmailAndPassword(auth,$('#email').value,$('#password').value);$('#loginMsg').textContent='登録しました'}catch(e){$('#loginMsg').textContent=e.message}};
 $('#tabs').onclick=e=>{let b=e.target.closest('button[data-tab]');if(!b)return;tab=b.dataset.tab;render()};
