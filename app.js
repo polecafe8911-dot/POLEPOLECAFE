@@ -4,7 +4,7 @@ import {getFirestore,doc,getDoc,setDoc,updateDoc,arrayUnion,serverTimestamp} fro
 const firebaseConfig={apiKey:'AIzaSyC3xILzwEFVRfPhUGA8nbovtQrBPABZ90o',authDomain:'polepolecafe.firebaseapp.com',projectId:'polepolecafe',storageBucket:'polepolecafe.firebasestorage.app',messagingSenderId:'904738626681',appId:'1:904738626681:web:3353825a57c7bd194e88a8'};
 const fb=initializeApp(firebaseConfig),auth=getAuth(fb),db=getFirestore(fb);
 let editingSaleIndex=null;
-let user=null,master={},state={checklists:[],notes:[],prep:[],history:[],stockAdjust:[],sales:[],prices:{},checkTaskExtras:[],everydayTaskExtras:[],dailyCheckTasks:{},dailyReminderTimes:{},dailyTaskDone:{},dailyTaskPriorities:{},checkDrafts:{},evaPamphlets:{},ntfyTopic:''},tab='check';
+let user=null,master={},state={checklists:[],notes:[],prep:[],history:[],stockAdjust:[],sales:[],prices:{},checkTaskExtras:[],everydayTaskExtras:[],dailyCheckTasks:{},dailyReminderTimes:{},dailyTaskDone:{},dailyTaskPriorities:{},checkDrafts:{},outingItems:[{name:'割り箸',qty:'',unit:'個',checked:false},{name:'紙皿',qty:'',unit:'枚',checked:false},{name:'紙コップ',qty:'',unit:'個',checked:false},{name:'おしぼり',qty:'',unit:'個',checked:false},{name:'ゴミ袋',qty:'',unit:'枚',checked:false}],evaPamphlets:{},ntfyTopic:''},tab='check';
 const notesSeenKey=()=>`pole_notes_seen_${user?.uid||user?.email||'guest'}`;
 function updateNotesBadge(){const b=document.querySelector('#tabs button[data-tab="notes"]');if(!b)return;const seen=Number(localStorage.getItem(notesSeenKey())||0),unread=Math.max(0,(state.notes||[]).length-seen);b.innerHTML=`共有ノート${unread?` <span class="notice-badge">●</span>`:''}`;b.setAttribute('aria-label',unread?`共有ノートに未確認のお知らせが${unread}件あります`:'共有ノート');}
 const $=s=>document.querySelector(s);
@@ -15,7 +15,7 @@ async function rolloverDailyTasks(){state.dailyCheckTasks=state.dailyCheckTasks|
 const tasks=['電気類','空調','鍵','BGM','ゴミ','洗い物','発注','SNS','在庫管理入力','レジ','店休日POP'];
 const everydayTasks=()=>[...tasks,...(state.everydayTaskExtras||[])];
 const nav=$('#tabs');
-nav.insertAdjacentHTML('beforeend','<button data-tab="sales">売上管理</button><button data-tab="recipes">商品・レシピ</button>');
+nav.insertAdjacentHTML('beforeend','<button data-tab="sales">売上管理</button><button data-tab="recipes">商品・レシピ</button><button data-tab="outing">出店用チェックリスト</button>');
 async function load(){
   const d=await fetch('./data%20.json');if(!d.ok)throw new Error('data .jsonを読み込めません');
   master=await d.json();
@@ -92,6 +92,7 @@ function render(){
   if(tab==='records')a.innerHTML=recordsUI();
   if(tab==='sales')a.innerHTML=salesUI();
   if(tab==='recipes')a.innerHTML=recipesUI();
+  if(tab==='outing')a.innerHTML=outingUI();
   wire();
 }
 function checkSalesHTML(date){const daily=(state.sales||[]).filter(s=>s.date===date);const total=daily.reduce((n,s)=>n+Number(s.amount||0),0);const grouped={};daily.forEach(s=>{if(!grouped[s.product])grouped[s.product]={qty:0,amount:0};grouped[s.product].qty+=Number(s.qty||0);grouped[s.product].amount+=Number(s.amount||0)});return `<div class="item"><b>売上合計：¥${yen(total)}</b>${Object.entries(grouped).map(([name,v])=>`<div>${esc(name)} ×${v.qty}　¥${yen(v.amount)}</div>`).join('')||'<div class="muted">売上登録なし</div>'}</div>`}
@@ -126,6 +127,7 @@ function salesUI(){
  const total=daily.reduce((n,s)=>n+Number(s.amount||0),0);
  return `<div class="card"><h2>売上管理</h2><div class="pill">本日の売上合計 ¥${yen(total)}</div><div class="row"><input id="salesDate" type="date" value="${today()}"><select id="salesProduct"><option value="">商品を選択</option>${products.map(p=>`<option value="${esc(p.name)}">${esc(p.name)}</option>`).join('')}</select></div><label class="check"><input id="salesTakeout" type="checkbox"> テイクアウト</label><p id="salesTaxLabel" class="muted">商品を選択してください</p><div class="row"><input id="salesQty" type="number" min="1" step="1" value="1" placeholder="数量"><input id="salesPrice" type="number" min="0" step="1" placeholder="販売価格（税込・円）"></div><button id="recordSale">売上を登録・在庫を減らす</button><p class="muted">販売価格は税込で入力してください。店内は10%、テイクアウトは8%。ただしエヴァのドーナツ・ドリンクはテイクアウトでも10%です。商品ごとの価格は下で登録できます。</p></div><div class="card"><h3>エヴァ集計</h3><div id="evaSummary">${evaSummaryHTML(today())}</div><div class="row"><label for="evaPamphlets">パンフレット配布数</label><input id="evaPamphlets" type="number" min="0" step="1" value="${state.evaPamphlets?.[today()]??0}"></div><p class="muted">ドーナツ・ドリンクは売上登録数から自動集計、ステッカーは合計数です。</p></div><div class="card"><h3>商品別価格設定（税込）</h3>${products.map(p=>`<div class="row price-row"><label>${esc(p.name)}</label><input type="number" min="0" step="1" data-price="${esc(p.name)}" value="${state.prices?.[p.name]??''}" placeholder="円"><button data-saveprice="${esc(p.name)}">保存</button></div>`).join('')}</div><div class="card"><h3>売上記録</h3><div id="salesList">${(state.sales||[]).slice().reverse().map((s,i)=>`<div class="item"><b>${esc(s.date)}　${esc(s.product)}</b><div>数量 ${s.qty} × ¥${yen(s.price)} = <b>¥${yen(s.amount)}</b></div><div class="muted">${s.taxRate?((s.takeout?'テイクアウト':'店内')+'・消費税'+s.taxRate+'%（税込）'):''} ${esc(s.staff||'')}</div><div class="actions"><button class="sub" data-editsale="${state.sales.length-1-i}">編集</button><button class="danger" data-delsale="${state.sales.length-1-i}">この売上を取消</button></div></div>`).join('')||'<p class="muted">売上記録はまだありません。</p>'}</div></div>`;
 }
+function outingUI(){const items=state.outingItems||[];return \`<div class="card"><h2>出店用チェックリスト</h2><p class="muted">数量・単位・品目は自由に編集できます。チェックと入力内容はスタッフ間で共有保存されます。</p><div id="outingItems">\${items.map((x,i)=>\`<div class="item outing-row"><label class="check"><input type="checkbox" data-outing-check="\${i}" \${x.checked?'checked':''}> 持ち物</label><div class="row"><input data-outing-name="\${i}" value="\${esc(x.name||'')}" placeholder="品目（例：割り箸）"><input data-outing-qty="\${i}" type="number" min="0" step="1" value="\${esc(x.qty??'')}" placeholder="数量"><input data-outing-unit="\${i}" value="\${esc(x.unit||'個')}" placeholder="単位"></div><button type="button" class="danger" data-outing-delete="\${i}">削除</button></div>\`).join('')}</div><div class="actions"><button id="addOutingItem" class="sub">項目を追加</button><button id="resetOutingChecks" class="sub">チェックをすべて外す</button></div></div>\`;}
 function recipesUI(){
  const products=master.products||[];
  return `<div class="card"><h2>商品・レシピ管理</h2><h3>商品を追加</h3><div class="row"><input id="newProduct" placeholder="商品名"><input id="newCategory" placeholder="カテゴリ"></div><button id="addProduct">商品を追加</button><h3>登録済み商品</h3><select id="recipeProduct"><option value="">商品を選択</option>${products.map(p=>`<option value="${esc(p.name)}">${esc(p.name)}</option>`).join('')}</select><div id="recipeEditor"><p class="muted">商品を選ぶと現在のレシピが表示されます。</p></div></div>`;
@@ -311,6 +313,14 @@ function wire(){
    el('salesDate').scrollIntoView({behavior:'smooth',block:'center'});
   });
   document.querySelectorAll('[data-delsale]').forEach(b=>b.onclick=async()=>{const index=Number(b.dataset.delsale),sale=state.sales[index];if(!sale)return;if(!confirm(`「${sale.date} ${sale.product} ×${sale.qty}・¥${yen(sale.amount)}」の売上を削除しますか？在庫も元に戻します。`))return;const recipe=master.recipes?.[sale.product]||[];const restore=(name,delta)=>{if(!delta)return;master.stock[name].current+=delta;state.stockAdjust.push({name,delta,type:'売上取消:'+sale.product,date:new Date().toLocaleString('ja-JP')});};if(recipe.length){for(const r of recipe){if(master.stock[r.ingredient]&&Number(r.amount))restore(r.ingredient,Number(r.amount)*Number(sale.qty||0));}}else if(master.stock[sale.product]){restore(sale.product,Number(sale.qty||0));}state.sales.splice(index,1);await save();render();});
+ }
+ if(tab==='outing'){
+  const persistOuting=async()=>{state.outingItems=[...document.querySelectorAll('.outing-row')].map(row=>({name:row.querySelector('[data-outing-name]').value,qty:row.querySelector('[data-outing-qty]').value,unit:row.querySelector('[data-outing-unit]').value,checked:row.querySelector('[data-outing-check]').checked}));await save();};
+  document.querySelectorAll('[data-outing-name],[data-outing-qty],[data-outing-unit]').forEach(input=>input.onchange=()=>persistOuting());
+  document.querySelectorAll('[data-outing-check]').forEach(input=>input.onchange=()=>persistOuting());
+  document.querySelectorAll('[data-outing-delete]').forEach(button=>button.onclick=async()=>{state.outingItems.splice(Number(button.dataset.outingDelete),1);await save();render();});
+  el('addOutingItem').onclick=async()=>{state.outingItems=state.outingItems||[];state.outingItems.push({name:'',qty:'',unit:'個',checked:false});await save();render();};
+  el('resetOutingChecks').onclick=async()=>{state.outingItems=(state.outingItems||[]).map(x=>({...x,checked:false}));await save();render();};
  }
  if(tab==='recipes'){
   el('addProduct').onclick=async()=>{let name=el('newProduct').value.trim(),category=el('newCategory').value.trim();if(!name){alert('商品名を入力してください');return}if(master.products.some(p=>p.name===name)){alert('同じ商品名が登録済みです');return}master.products.push({name,category});await save();render();el('recipeProduct').value=name;el('recipeEditor').innerHTML=recipeEditorHTML(name);wireRecipeEditor(name)};
