@@ -6,7 +6,7 @@
 <meta name="theme-color" content="#26352e">
 <link rel="manifest" href="manifest.json">
 <title>POLEPOLE CAFE STAFF</title>
-<link rel="stylesheet" href="style.css?v=20261214-8">
+<link rel="stylesheet" href="style.css?v=20261214-9">
 </head>
 <body>
 <header><div class="brand">POLEPOLE <small>CAFE STAFF</small></div><div id="authState">未ログイン</div></header>
@@ -16,6 +16,21 @@
 <section id="app"></section>
 </main>
 <footer>POLEPOLE CAFE · STAFF TOOL</footer>
-<script type="module" src="app.js?v=20261214-8"></script>
+<script>
+if('serviceWorker' in navigator){
+  let refreshed=false;
+  navigator.serviceWorker.addEventListener('controllerchange',()=>{
+    if(refreshed)return;
+    refreshed=true;
+    window.location.reload();
+  });
+  window.addEventListener('load',()=>{
+    navigator.serviceWorker.register('./sw.js',{updateViaCache:'none'})
+      .then(registration=>registration.update())
+      .catch(error=>console.error('アプリ更新の確認に失敗しました',error));
+  });
+}
+</script>
+<script type="module" src="app.js?v=20261214-9"></script>
 </body>
 </html>
