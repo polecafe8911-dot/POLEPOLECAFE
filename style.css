@@ -28,3 +28,11 @@
 .outing-check-qty{margin-left:auto}
 .outing-check-note{display:block;width:calc(100% - 31px);margin:-3px 0 3px 31px;font-size:12px;color:#59675d;white-space:normal}
 .outing-note-input{width:100%;margin-top:7px;padding:10px 9px;font-size:13px}
+
+/* 出店用編集欄：分類ごとに折りたたみ */
+.outing-editor-summary{display:flex;align-items:center;justify-content:space-between;gap:12px;cursor:pointer;list-style:none;padding:5px 2px;font-size:15px}
+.outing-editor-summary::-webkit-details-marker{display:none}
+.outing-editor-summary::after{content:'＋';font-size:18px;color:var(--green);margin-left:8px}
+.outing-case[open]>.outing-editor-summary::after{content:'−'}
+.outing-editor-summary span{margin-left:auto;font-size:12px;color:#777;font-weight:400}
+.outing-editor-content{padding-top:12px}
