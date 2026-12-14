@@ -22,3 +22,9 @@
 .outing-row .row input{min-width:0;padding:10px 7px;font-size:13px}
 .outing-row>button{margin-top:4px}
 .outing-edit-section{padding-bottom:4px}
+
+.outing-check-row{flex-wrap:wrap}
+.outing-check-name{min-width:90px}
+.outing-check-qty{margin-left:auto}
+.outing-check-note{display:block;width:calc(100% - 31px);margin:-3px 0 3px 31px;font-size:12px;color:#59675d;white-space:normal}
+.outing-note-input{width:100%;margin-top:7px;padding:10px 9px;font-size:13px}
