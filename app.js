@@ -50,6 +50,17 @@ async function load(){
       if(state.recipesData)master.recipes=state.recipesData;
       if(state.productsData)master.products=state.productsData;
       if(state.pricesData)state.prices=state.pricesData;
+      // 既存の売上記録も、商品とテイクアウト区分から正しい税率・内税額へ再計算する。
+      let salesTaxMigrated=false;
+      state.sales=Array.isArray(state.sales)?state.sales:[];
+      for(const sale of state.sales){
+        const rate=salesTaxRate(sale.product,!!sale.takeout);
+        const taxAmount=Math.round(Number(sale.amount||0)*rate/(100+rate));
+        if(Number(sale.taxRate)!==rate||Number(sale.taxAmount)!==taxAmount){
+          sale.taxRate=rate;sale.taxAmount=taxAmount;salesTaxMigrated=true;
+        }
+      }
+      if(salesTaxMigrated)await save();
       if(state.manualData)master.manual=state.manualData;
       // 英語接客マニュアルは初回のみ追加し、以後はスタッフが編集・追加・削除した内容を保持する。
       if(!master.manual)master.manual={};
@@ -104,7 +115,7 @@ function render(){
   if(tab==='outing')a.innerHTML=outingUI();
   wire();
 }
-function checkSalesHTML(date){const daily=(state.sales||[]).filter(s=>s.date===date);const total=daily.reduce((n,s)=>n+Number(s.amount||0),0);const byTax={10:0,8:0};daily.forEach(s=>{const rate=Number(s.taxRate)||salesTaxRate(s.product,!!s.takeout);byTax[rate]=(byTax[rate]||0)+Number(s.amount||0)});const grouped={};daily.forEach(s=>{if(!grouped[s.product])grouped[s.product]={qty:0,amount:0};grouped[s.product].qty+=Number(s.qty||0);grouped[s.product].amount+=Number(s.amount||0)});return `<div class="item"><b>売上合計：¥${yen(total)}</b><div>10％対象（税込）：¥${yen(byTax[10]||0)}</div><div>8％対象（税込）：¥${yen(byTax[8]||0)}</div>${Object.entries(grouped).map(([name,v])=>`<div>${esc(name)} ×${v.qty}　¥${yen(v.amount)}</div>`).join('')||'<div class="muted">売上登録なし</div>'}</div>`}
+function checkSalesHTML(date){const daily=(state.sales||[]).filter(s=>s.date===date);const total=daily.reduce((n,s)=>n+Number(s.amount||0),0);const grouped={};daily.forEach(s=>{if(!grouped[s.product])grouped[s.product]={qty:0,amount:0};grouped[s.product].qty+=Number(s.qty||0);grouped[s.product].amount+=Number(s.amount||0)});return `<div class="item"><b>売上合計：¥${yen(total)}</b>${Object.entries(grouped).map(([name,v])=>`<div>${esc(name)} ×${v.qty}　¥${yen(v.amount)}</div>`).join('')||'<div class="muted">売上登録なし</div>'}</div>`}
 function dailyTaskRows(date){const order={'必須（今日中）':0,'できれば今日':1,'後回しOK':2};const priorities=state.dailyTaskPriorities?.[date]||{};return (state.dailyCheckTasks?.[date]||[]).map((t,index)=>({t,index,priority:priorities[t]||'できれば今日'})).sort((a,b)=>(order[a.priority]??1)-(order[b.priority]??1)||a.index-b.index).map(({t,priority})=>`<div class="check-row"><label class="check"><input type="checkbox" class="task daily-task" data-date="${esc(date)}" value="${esc(t)}" ${(state.dailyTaskDone?.[date]||[]).includes(t)?'checked':''}>${esc(t)}</label><select class="taskPriority" data-task="${esc(t)}" aria-label="${esc(t)}の優先順位"><option value="必須（今日中）" ${priority==='必須（今日中）'?'selected':''}>必須（今日中）</option><option value="できれば今日" ${priority==='できれば今日'?'selected':''}>できれば今日</option><option value="後回しOK" ${priority==='後回しOK'?'selected':''}>後回しOK</option></select><button type="button" class="danger" data-delete-daily-task="${esc(t)}">削除</button></div>`).join('')}
 function checklistShareLines(date,doneValues,labels){
  const everyday=everydayTasks(),everydaySet=new Set(everyday),allLabels=labels||[...everyday,...(state.dailyCheckTasks?.[date]||[])],done=new Set(doneValues||[]);
@@ -129,7 +140,7 @@ function salesTaxRate(productName,takeout){const product=(master.products||[]).f
 function updateSalesTaxLabel(){const p=$('#salesProduct')?.value||'',takeout=!!$('#salesTakeout')?.checked,label=$('#salesTaxLabel');if(label)label.textContent=p?('適用税率：'+salesTaxRate(p,takeout)+'%（税込価格）'):'商品を選択してください'}
 function evaSummary(date){const daily=(state.sales||[]).filter(s=>s.date===date);const donuts=daily.filter(s=>String(s.product||'').includes('ドーナツ')).reduce((n,s)=>n+Number(s.qty||0),0);const drinks=daily.filter(s=>String(s.product||'').includes('レッドジンジャー')||(String(s.product||'').includes('エヴァ')&&String(s.product||'').includes('ドリンク')&&!String(s.product||'').includes('セット'))).reduce((n,s)=>n+Number(s.qty||0),0);return {donuts,drinks,stickers:donuts+drinks,pamphlets:Number(state.evaPamphlets?.[date]||0)};}
 function evaSummaryHTML(date){const e=evaSummary(date);return `<div>ドーナツ：${e.donuts}個</div><div>ドリンク：${e.drinks}杯</div><div>ステッカー：${e.stickers}枚</div><div>パンフレット：${e.pamphlets}部</div>`;}
-function salesShareLines(date){const daily=(state.sales||[]).filter(s=>s.date===date);const total=daily.reduce((n,s)=>n+Number(s.amount||0),0);const byTax={10:0,8:0};const grouped={};daily.forEach(s=>{const rate=Number(s.taxRate||10);byTax[rate]=(byTax[rate]||0)+Number(s.amount||0);if(!grouped[s.product])grouped[s.product]={qty:0,amount:0};grouped[s.product].qty+=Number(s.qty||0);grouped[s.product].amount+=Number(s.amount||0)});const salesText=Object.entries(grouped).map(([name,v])=>`${name} ×${v.qty}　¥${yen(v.amount)}`).join('\n')||'売上登録なし';const e=evaSummary(date);return ['【売上報告】','売上合計：¥'+yen(total),'10％対象（税込）：¥'+yen(byTax[10]||0),'8％対象（税込）：¥'+yen(byTax[8]||0),'【商品別売上】',salesText,'【エヴァ集計】','ドーナツ：'+e.donuts+'個','ドリンク：'+e.drinks+'杯','ステッカー：'+e.stickers+'枚','パンフレット：'+e.pamphlets+'部'];}
+function salesShareLines(date){const daily=(state.sales||[]).filter(s=>s.date===date);const total=daily.reduce((n,s)=>n+Number(s.amount||0),0);const byTax={10:0,8:0};const grouped={};daily.forEach(s=>{const rate=Number(s.taxRate)||salesTaxRate(s.product,!!s.takeout);byTax[rate]=(byTax[rate]||0)+Number(s.amount||0);if(!grouped[s.product])grouped[s.product]={qty:0,amount:0};grouped[s.product].qty+=Number(s.qty||0);grouped[s.product].amount+=Number(s.amount||0)});const salesText=Object.entries(grouped).map(([name,v])=>`${name} ×${v.qty}　¥${yen(v.amount)}`).join('\n')||'売上登録なし';const e=evaSummary(date);return ['【売上報告】','売上合計：¥'+yen(total),'10％対象（税込）：¥'+yen(byTax[10]||0),'8％対象（税込）：¥'+yen(byTax[8]||0),'【商品別売上】',salesText,'【エヴァ集計】','ドーナツ：'+e.donuts+'個','ドリンク：'+e.drinks+'杯','ステッカー：'+e.stickers+'枚','パンフレット：'+e.pamphlets+'部'];}
 function salesUI(){
  const products=master.products||[];
  const daily=(state.sales||[]).filter(s=>s.date===today());
