@@ -1,4 +1,4 @@
-const BUILD='20261227-6';
+const BUILD='20261227-7';
 const CACHE='polepole-static-'+BUILD;
 const BASE=new URL('./',self.registration.scope);
 const SHELL=[
