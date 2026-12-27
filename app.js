@@ -294,11 +294,11 @@ function wire(){
    const date=prompt('日付（YYYY-MM-DD）',v.date||'');if(date===null)return;
    const staff=prompt('担当者',v.staff||'');if(staff===null)return;
    const labelsText=prompt('チェック項目（1行に1項目）',oldLabels.join('\n'));if(labelsText===null)return;
-   const taskLabels=[...new Set(labelsText.split(/\\r?\n/).map(x=>x.trim()).filter(Boolean))];
+   const taskLabels=[...new Set(labelsText.split(/\r?\n/).map(x=>x.trim()).filter(Boolean))];
    const doneText=prompt('完了した項目（1行に1項目）',oldDone.filter(x=>taskLabels.includes(x)).join('\n'));if(doneText===null)return;
-   const done=[...new Set(doneText.split(/\\r?\n/).map(x=>x.trim()).filter(x=>taskLabels.includes(x)))];
+   const done=[...new Set(doneText.split(/\r?\n/).map(x=>x.trim()).filter(x=>taskLabels.includes(x)))];
    const priorityText=prompt('優先順位（項目名=優先順位、1行に1項目）',taskLabels.filter(t=>v.priority?.[t]).map(t=>t+'='+v.priority[t]).join('\n'));if(priorityText===null)return;
-   const priority={};priorityText.split(/\\r?\n/).forEach(line=>{const p=line.indexOf('=');if(p<0)return;const name=line.slice(0,p).trim(),value=line.slice(p+1).trim();if(taskLabels.includes(name)&&['必須（今日中）','できれば今日','後回しOK','通常'].includes(value))priority[name]=value;});
+   const priority={};priorityText.split(/\r?\n/).forEach(line=>{const p=line.indexOf('=');if(p<0)return;const name=line.slice(0,p).trim(),value=line.slice(p+1).trim();if(taskLabels.includes(name)&&['必須（今日中）','できれば今日','後回しOK','通常'].includes(value))priority[name]=value;});
    const overview=prompt('概況',v.overview||'');if(overview===null)return;
    const orderShare=prompt('共有・発注',v.orderShare||'');if(orderShare===null)return;
    const change=prompt('両替（有り／無し）',v.change||'');if(change===null)return;
