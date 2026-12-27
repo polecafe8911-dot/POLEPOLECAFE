@@ -263,7 +263,32 @@ function wire(){
   };
  }
  if(tab==='records'){
-  document.querySelectorAll('[data-share-saved-check]').forEach(b=>b.onclick=()=>{
+  const filterRecords=()=>{
+   const q=(el('recordsSearch')?.value||'').trim().toLocaleLowerCase();
+   const category=el('recordsCategory')?.value||'all';
+   let visible=0,total=0;
+   document.querySelectorAll('[data-record-section]').forEach(section=>{
+    const type=section.dataset.recordSection;
+    let sectionVisible=0;
+    section.querySelectorAll('[data-record-entry]').forEach(entry=>{
+     total++;
+     const match=(category==='all'||category===type)&&(!q||entry.textContent.toLocaleLowerCase().includes(q));
+     entry.hidden=!match;
+     if(match){visible++;sectionVisible++;}
+    });
+    section.hidden=category!=='all'&&category!==type||sectionVisible===0;
+    const count=section.querySelector('.record-count');
+    if(count)count.textContent=sectionVisible+'件';
+    if(q&&sectionVisible) section.open=true;
+   });
+   const result=el('recordsResultCount');
+   if(result)result.textContent=q||category!=='all'?`該当 ${visible}件 / 全${total}件`:`全${total}件を表示しています`;
+  };
+  el('recordsSearch').oninput=filterRecords;
+  el('recordsCategory').onchange=filterRecords;
+  el('clearRecordsSearch').onclick=()=>{el('recordsSearch').value='';el('recordsCategory').value='all';document.querySelectorAll('[data-record-section]').forEach(s=>s.open=false);filterRecords();};
+  filterRecords();
+  document.querySelectorAll('[data-share-saved-check]).forEach(b=>b.onclick=()=>{
    const c=state.checklists[Number(b.dataset.shareSavedCheck)];if(!c)return;
    const msg=['【POLEPOLE CAFE 業務報告】','日付：'+c.date,'担当：'+(c.staff||''),...checklistShareLines(c.date,c.done||[],c.taskLabels||[],c.priority||{}),'🔴【両替報告】','両替：'+(c.change==='有り'?'あり':c.change==='無し'?'なし':'未入力')+(c.change==='有り'?'\n両替金額：¥'+yen(c.changeAmount||0):''),'概況：'+(c.overview||''),'共有・発注：'+(c.orderShare||''),...salesShareLines(c.date)].join('\n');
    window.location.href='https://line.me/R/share?text='+encodeURIComponent(msg);
