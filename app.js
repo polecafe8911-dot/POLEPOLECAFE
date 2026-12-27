@@ -288,7 +288,7 @@ function wire(){
   el('recordsCategory').onchange=filterRecords;
   el('clearRecordsSearch').onclick=()=>{el('recordsSearch').value='';el('recordsCategory').value='all';document.querySelectorAll('[data-record-section]').forEach(s=>s.open=false);filterRecords();};
   filterRecords();
-  document.querySelectorAll('[data-share-saved-check]).forEach(b=>b.onclick=()=>{
+  document.querySelectorAll('[data-share-saved-check]').forEach(b=>b.onclick=()=>{
    const c=state.checklists[Number(b.dataset.shareSavedCheck)];if(!c)return;
    const msg=['【POLEPOLE CAFE 業務報告】','日付：'+c.date,'担当：'+(c.staff||''),...checklistShareLines(c.date,c.done||[],c.taskLabels||[],c.priority||{}),'🔴【両替報告】','両替：'+(c.change==='有り'?'あり':c.change==='無し'?'なし':'未入力')+(c.change==='有り'?'\n両替金額：¥'+yen(c.changeAmount||0):''),'概況：'+(c.overview||''),'共有・発注：'+(c.orderShare||''),...salesShareLines(c.date)].join('\n');
    window.location.href='https://line.me/R/share?text='+encodeURIComponent(msg);
