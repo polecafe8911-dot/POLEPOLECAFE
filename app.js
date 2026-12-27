@@ -143,10 +143,10 @@ function recordsUI(){
  const preps=(state.prep||[]).slice().reverse();
  const section=(key,title,items,html)=>`<details class="record-section" data-record-section="${key}"><summary><b>${title}</b><span class="record-count">${items.length}件</span></summary><div class="record-section-body">${items.length?items.map(html).join(''):'<p class="muted">記録はありません。</p>'}</div></details>`;
  return `<div class="card"><h2>記録</h2><p class="muted">キーワードで全記録を検索できます。日付・商品名・担当者・内容などで探してください。</p><input id="recordsSearch" type="search" placeholder="記録を検索（例：日付、商品名、スタッフ名）"><div class="row"><select id="recordsCategory"><option value="all">すべての記録</option><option value="check">業務チェック</option><option value="stock">在庫履歴</option><option value="sales">売上履歴</option><option value="prep">仕込み履歴</option></select><button type="button" class="sub" id="clearRecordsSearch">検索をクリア</button></div><p id="recordsResultCount" class="muted">全記録を表示しています</p>
- ${section('check','業務チェック',checks,c=>`<div class="item record-entry" data-record-entry data-record-type="check"><b>${esc(c.date)} · ${esc(c.staff||'担当者未入力')}</b><div class="muted">完了 ${(c.done||[]).length}/${(c.taskLabels||tasks).length}</div><div class="record-unfinished"><b>未完了：</b>${(c.taskLabels||tasks).filter(t=>!(c.done||[]).includes(t)).map(t=>esc(t)).join('、')||'なし'}</div><div class="muted">${Object.entries(c.priority||{}).filter(([k,v])=>v!=='通常').map(([k,v])=>`${esc(k)}：${esc(v)}`).join(' ／ ')}</div><div>${esc(c.overview||'')}</div><div class="muted">${esc(c.orderShare||'')}</div><button data-share-saved-check="${c._index}">この記録をLINE共有</button></div>`)}
- ${section('stock','在庫の履歴',stocks,x=>`<div class="item record-entry" data-record-entry data-record-type="stock"><b>${esc(x.date)} · ${esc(x.name)}</b><div>${x.delta>0?'+':''}${esc(x.delta)} （${esc(x.type)}）</div></div>`)}
- ${section('sales','売上履歴',sales,s=>`<div class="item record-entry" data-record-entry data-record-type="sales"><b>${esc(s.date)} · ${esc(s.product)}</b><div>数量 ${esc(s.qty)} × ¥${yen(s.price)} = <b>¥${yen(s.amount)}</b></div><div class="muted">${s.taxRate?((s.takeout?'テイクアウト':'店内')+'・消費税'+s.taxRate+'%（税込）'):''} ${esc(s.staff||'')}</div></div>`)}
- ${section('prep','仕込み履歴',preps,p=>`<div class="item record-entry" data-record-entry data-record-type="prep"><b>${esc(p.date)} · ${esc(p.name)}</b><div>${esc(p.qty)} · ${esc(p.status)}</div><div class="muted">${esc(p.staff||'')} ${esc(p.note||'')}</div></div>`)}
+ ${section('check','業務チェック',checks,c=>`<div class="item record-entry" data-record-entry data-record-type="check"><b>${esc(c.date)} · ${esc(c.staff||'担当者未入力')}</b><div class="muted">完了 ${(c.done||[]).length}/${(c.taskLabels||tasks).length}</div><div class="record-unfinished"><b>未完了：</b>${(c.taskLabels||tasks).filter(t=>!(c.done||[]).includes(t)).map(t=>esc(t)).join('、')||'なし'}</div><div class="muted">${Object.entries(c.priority||{}).filter(([k,v])=>v!=='通常').map(([k,v])=>`${esc(k)}：${esc(v)}`).join(' ／ ')}</div><div>${esc(c.overview||'')}</div><div class="muted">${esc(c.orderShare||'')}</div><div class="actions"><button data-edit-check="${c._index}" class="sub">編集</button><button data-share-saved-check="${c._index}">この記録をLINE共有</button></div></div>`)}
+ ${section('stock','在庫の履歴',stocks,x=>`<div class="item record-entry" data-record-entry data-record-type="stock"><b>${esc(x.date)} · ${esc(x.name)}</b><div>${x.delta>0?'+':''}${esc(x.delta)} （${esc(x.type)}）</div><button class="sub" data-edit-stock="${(state.stockAdjust||[]).length-1-(state.stockAdjust||[]).slice().reverse().indexOf(x)}">編集</button></div>`)}
+ ${section('sales','売上履歴',sales,s=>`<div class="item record-entry" data-record-entry data-record-type="sales"><b>${esc(s.date)} · ${esc(s.product)}</b><div>数量 ${esc(s.qty)} × ¥${yen(s.price)} = <b>¥${yen(s.amount)}</b></div><div class="muted">${s.taxRate?((s.takeout?'テイクアウト':'店内')+'・消費税'+s.taxRate+'%（税込）'):''} ${esc(s.staff||'')}</div><button class="sub" data-edit-record-sale="${s._index}">編集</button></div>`)}
+ ${section('prep','仕込み履歴',preps,p=>`<div class="item record-entry" data-record-entry data-record-type="prep"><b>${esc(p.date)} · ${esc(p.name)}</b><div>${esc(p.qty)} · ${esc(p.status)}</div><div class="muted">${esc(p.staff||'')} ${esc(p.note||'')}</div><button class="sub" data-edit-prep="${(state.prep||[]).length-1-(state.prep||[]).slice().reverse().indexOf(p)}">編集</button></div>`)}
  </div>`;
 }
 function salesTaxRate(productName,takeout){const product=(master.products||[]).find(p=>p.name===productName);const isEva=product?.category==='エヴァンゲリオン'||['初号機ブラックドーナツ','赤き覚醒Ｌ.C.Ｌ.レッドジンジャー'].includes(productName);return takeout&&!isEva?8:10}
@@ -288,6 +288,42 @@ function wire(){
   el('recordsCategory').onchange=filterRecords;
   el('clearRecordsSearch').onclick=()=>{el('recordsSearch').value='';el('recordsCategory').value='all';document.querySelectorAll('[data-record-section]').forEach(s=>s.open=false);filterRecords();};
   filterRecords();
+  document.querySelectorAll('[data-edit-check]').forEach(b=>b.onclick=async()=>{
+   const i=Number(b.dataset.editCheck),v=state.checklists[i];if(!v)return;
+   const date=prompt('日付（YYYY-MM-DD）',v.date||'');if(date===null)return;
+   const staff=prompt('担当者',v.staff||'');if(staff===null)return;
+   const overview=prompt('概況',v.overview||'');if(overview===null)return;
+   const orderShare=prompt('共有・発注',v.orderShare||'');if(orderShare===null)return;
+   const change=prompt('両替（有り／無し）',v.change||'');if(change===null)return;
+   const amount=prompt('両替金額',String(v.changeAmount??0));if(amount===null)return;
+   state.checklists[i]={...v,date,staff,overview,orderShare,change,changeAmount:Number(amount)||0};
+   await save();render();
+  });
+  document.querySelectorAll('[data-edit-stock]').forEach(b=>b.onclick=async()=>{
+   const i=Number(b.dataset.editStock),v=state.stockAdjust[i];if(!v)return;
+   const name=prompt('在庫品目',v.name||'');if(name===null)return;
+   const deltaText=prompt('数量（入庫は＋、廃棄は－）',String(v.delta??0));if(deltaText===null)return;
+   const delta=Number(deltaText);if(!Number.isFinite(delta)){alert('数量は数字で入力してください');return}
+   const type=prompt('内容',v.type||'');if(type===null)return;
+   const date=prompt('日付',v.date||'');if(date===null)return;
+   if(v.name!==name){if(master.stock[v.name])master.stock[v.name].current-=Number(v.delta||0);if(master.stock[name])master.stock[name].current+=delta;}
+   else if(master.stock[name])master.stock[name].current+=delta-Number(v.delta||0);
+   state.stockAdjust[i]={...v,name,delta,type,date};await save();render();
+  });
+  document.querySelectorAll('[data-edit-prep]').forEach(b=>b.onclick=async()=>{
+   const i=Number(b.dataset.editPrep),v=state.prep[i];if(!v)return;
+   const name=prompt('仕込み品目',v.name||'');if(name===null)return;
+   const qty=prompt('数量',v.qty||'');if(qty===null)return;
+   const staff=prompt('担当者',v.staff||'');if(staff===null)return;
+   const note=prompt('メモ',v.note||'');if(note===null)return;
+   const status=prompt('状態（未完了／完了）',v.status||'未完了');if(status===null)return;
+   const date=prompt('日付',v.date||'');if(date===null)return;
+   state.prep[i]={...v,name,qty,staff,note,status,date};await save();render();
+  });
+  document.querySelectorAll('[data-edit-record-sale]').forEach(b=>b.onclick=()=>{
+   const i=Number(b.dataset.editRecordSale);tab='sales';render();
+   const edit=document.querySelector('[data-editsale="'+i+'"]');if(edit)edit.click();
+  });
   document.querySelectorAll('[data-share-saved-check]').forEach(b=>b.onclick=()=>{
    const c=state.checklists[Number(b.dataset.shareSavedCheck)];if(!c)return;
    const msg=['【POLEPOLE CAFE 業務報告】','日付：'+c.date,'担当：'+(c.staff||''),...checklistShareLines(c.date,c.done||[],c.taskLabels||[],c.priority||{}),'🔴【両替報告】','両替：'+(c.change==='有り'?'あり':c.change==='無し'?'なし':'未入力')+(c.change==='有り'?'\n両替金額：¥'+yen(c.changeAmount||0):''),'概況：'+(c.overview||''),'共有・発注：'+(c.orderShare||''),...salesShareLines(c.date)].join('\n');
